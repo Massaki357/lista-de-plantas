@@ -1,20 +1,308 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View } from 'react-native';
+import { carregarLista, salvarLista } from './src/armazenamento.ts';
+import { AvisoAtualizacao } from './src/AvisoAtualizacao.tsx';
+import { fotografar, fotoPendente, type Foto } from './src/camera.ts';
+import { compartilharExcel } from './src/compartilhar.ts';
+import { centavosParaTexto, formatarReais, textoParaCentavos } from './src/dinheiro.ts';
+import { cores, estilos, margens } from './src/estilo.ts';
+import { Formulario, type DadosFormulario } from './src/Formulario.tsx';
+import { acharIgual, novoId, subtotal, totais, type Item } from './src/lista.ts';
+import { lerEtiqueta } from './src/ocr.ts';
+import { parseEtiqueta } from './src/parseEtiqueta.ts';
+
+const FORM_VAZIO: DadosFormulario = { nome: '', valor: '', quantidade: '1', lendo: false };
 
 export default function App() {
+  const [itens, setItens] = useState<Item[]>([]);
+  const [carregado, setCarregado] = useState(false);
+  const [form, setForm] = useState<DadosFormulario | null>(null);
+  const [exportando, setExportando] = useState(false);
+  // Identifica a leitura em andamento, para ignorar o resultado se o formulário foi fechado.
+  const leituraAtual = useRef(0);
+
+  // ---------- Carregar e salvar ----------
+  useEffect(() => {
+    carregarLista().then((lista) => {
+      setItens(lista);
+      setCarregado(true);
+    });
+    // Foto tirada antes de o Android fechar o app por falta de memória
+    fotoPendente().then((foto) => foto && lerFoto(foto));
+  }, []);
+
+  useEffect(() => {
+    if (!carregado) return;
+    salvarLista(itens).catch(() =>
+      Alert.alert('Erro ao salvar', 'Não foi possível salvar a lista no celular.')
+    );
+  }, [itens, carregado]);
+
+  const total = totais(itens);
+
+  // ---------- Foto e leitura ----------
+  async function lerFoto(foto: Foto) {
+    const id = ++leituraAtual.current;
+    setForm({ ...FORM_VAZIO, lendo: true });
+    let nome = '';
+    let valorCentavos: number | null = null;
+    let falhou = false;
+    try {
+      const { textos } = await lerEtiqueta(foto.uri, foto.width);
+      ({ nome, valorCentavos } = parseEtiqueta(textos));
+    } catch {
+      falhou = true;
+    }
+    if (id !== leituraAtual.current) return; // formulário fechado ou outra leitura começou
+    setForm((f) =>
+      f
+        ? {
+            ...f,
+            lendo: false,
+            nome: f.nome || nome,
+            valor: f.valor || (valorCentavos !== null ? centavosParaTexto(valorCentavos) : ''),
+            avisoNome: nome ? undefined : falhou ? 'Não deu para ler. Digite o nome.' : 'Nome não reconhecido. Digite o nome.',
+            avisoValor: valorCentavos !== null ? undefined : 'Valor não reconhecido. Digite o valor.',
+          }
+        : f
+    );
+  }
+
+  async function aoFotografar() {
+    try {
+      const r = await fotografar();
+      if (r.tipo === 'sem-permissao') {
+        Alert.alert('Câmera bloqueada', 'Libere a câmera para este app nas configurações do celular.');
+      } else if (r.tipo === 'foto') {
+        await lerFoto(r.foto);
+      }
+    } catch (e) {
+      Alert.alert('Erro na câmera', String(e));
+    }
+  }
+
+  // ---------- Formulário ----------
+  const mudarForm = useCallback(
+    (parte: Partial<DadosFormulario>) => setForm((f) => (f ? { ...f, ...parte } : f)),
+    []
+  );
+
+  function fecharForm() {
+    leituraAtual.current++;
+    setForm(null);
+  }
+
+  function abrirEdicao(item: Item) {
+    setForm({
+      id: item.id,
+      nome: item.nome,
+      valor: centavosParaTexto(item.valorCentavos),
+      quantidade: String(item.quantidade),
+      lendo: false,
+    });
+  }
+
+  function confirmarForm() {
+    if (!form) return;
+    const nome = form.nome.trim().replace(/\s+/g, ' ');
+    const valorCentavos = textoParaCentavos(form.valor);
+    const quantidade = parseInt(form.quantidade, 10);
+    if (!nome) return Alert.alert('Falta o nome', 'Digite o nome do produto.');
+    if (valorCentavos === null) return Alert.alert('Valor inválido', 'Digite o valor, por exemplo 8,00.');
+    if (!Number.isInteger(quantidade) || quantidade < 1)
+      return Alert.alert('Quantidade inválida', 'A quantidade precisa ser 1 ou mais.');
+
+    if (form.id) {
+      const id = form.id;
+      setItens((lista) => lista.map((i) => (i.id === id ? { ...i, nome, valorCentavos, quantidade } : i)));
+      fecharForm();
+      return;
+    }
+
+    const novo: Item = { id: novoId(), nome, valorCentavos, quantidade };
+    const igual = acharIgual(itens, nome, valorCentavos);
+    if (!igual) {
+      setItens((lista) => [...lista, novo]);
+      fecharForm();
+      return;
+    }
+    Alert.alert(
+      'Item já está na lista',
+      `"${igual.nome}" por ${formatarReais(valorCentavos)} já tem ${igual.quantidade} na lista.\n\nSomar ${quantidade} à quantidade?`,
+      [
+        {
+          text: 'Não, item separado',
+          onPress: () => {
+            setItens((lista) => [...lista, novo]);
+            fecharForm();
+          },
+        },
+        {
+          text: 'Sim, somar',
+          onPress: () => {
+            setItens((lista) =>
+              lista.map((i) => (i.id === igual.id ? { ...i, quantidade: i.quantidade + quantidade } : i))
+            );
+            fecharForm();
+          },
+        },
+      ]
+    );
+  }
+
+  function excluirItem() {
+    if (!form?.id) return;
+    const id = form.id;
+    Alert.alert('Excluir item?', `"${form.nome}" vai sair da lista.`, [
+      { text: 'Cancelar', style: 'cancel' },
+      {
+        text: 'Excluir',
+        style: 'destructive',
+        onPress: () => {
+          setItens((lista) => lista.filter((i) => i.id !== id));
+          fecharForm();
+        },
+      },
+    ]);
+  }
+
+  // ---------- Lista ----------
+  function novaLista() {
+    Alert.alert('Começar nova lista?', 'Todos os itens da lista atual serão apagados.', [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Apagar tudo', style: 'destructive', onPress: () => setItens([]) },
+    ]);
+  }
+
+  async function aoCompartilhar() {
+    setExportando(true);
+    try {
+      await compartilharExcel(itens);
+    } catch (e) {
+      Alert.alert('Erro ao gerar o Excel', e instanceof Error ? e.message : String(e));
+    } finally {
+      setExportando(false);
+    }
+  }
+
+  const vazia = itens.length === 0;
+
   return (
-    <View style={styles.container}>
-      <Text>Open up App.tsx to start working on your app!</Text>
-      <StatusBar style="auto" />
+    <View style={styles.tela}>
+        <StatusBar style="dark" />
+
+        <View style={styles.cabecalho}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rotuloTotal}>Total ({total.quantidade} un.)</Text>
+            <Text style={styles.total}>{formatarReais(total.centavos)}</Text>
+          </View>
+          <Pressable
+            style={[styles.botaoNovaLista, vazia && estilos.desativado]}
+            onPress={novaLista}
+            disabled={vazia}
+          >
+            <Text style={styles.textoNovaLista}>Nova lista</Text>
+          </Pressable>
+        </View>
+
+        <FlatList
+          style={styles.lista}
+          data={itens}
+          keyExtractor={(i) => i.id}
+          ItemSeparatorComponent={Separador}
+          ListEmptyComponent={
+            <Text style={styles.vazia}>
+              {carregado ? 'Lista vazia.\nToque em "Fotografar etiqueta" para começar.' : 'Carregando…'}
+            </Text>
+          }
+          renderItem={({ item }) => (
+            <Pressable style={styles.item} onPress={() => abrirEdicao(item)}>
+              <Text style={styles.nomeItem}>{item.nome}</Text>
+              <View style={styles.linhaValores}>
+                <Text style={styles.detalheItem}>
+                  {item.quantidade} × {formatarReais(item.valorCentavos)}
+                </Text>
+                <Text style={styles.subtotal}>{formatarReais(subtotal(item))}</Text>
+              </View>
+            </Pressable>
+          )}
+        />
+
+        <View style={styles.rodape}>
+          <Pressable style={[estilos.botao, estilos.botaoPrincipal, styles.botaoFoto]} onPress={aoFotografar}>
+            <Text style={estilos.textoBotaoPrincipal}>Fotografar etiqueta</Text>
+          </Pressable>
+          <View style={styles.linhaBotoes}>
+            <Pressable
+              style={[estilos.botao, estilos.botaoSecundario, styles.metade]}
+              onPress={() => setForm({ ...FORM_VAZIO })}
+            >
+              <Text style={estilos.textoBotaoSecundario}>Digitar item</Text>
+            </Pressable>
+            <Pressable
+              style={[estilos.botao, estilos.botaoSecundario, styles.metade, (vazia || exportando) && estilos.desativado]}
+              onPress={aoCompartilhar}
+              disabled={vazia || exportando}
+            >
+              <Text style={estilos.textoBotaoSecundario}>
+                {exportando ? 'Gerando…' : 'Compartilhar Excel'}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+
+        <Formulario
+          dados={form}
+          onMudar={mudarForm}
+          onConfirmar={confirmarForm}
+          onCancelar={fecharForm}
+          onExcluir={excluirItem}
+        />
+
+        <AvisoAtualizacao />
     </View>
   );
 }
 
+const Separador = () => <View style={styles.separador} />;
+
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
+  tela: { flex: 1, backgroundColor: cores.fundo, paddingTop: margens.topo },
+  cabecalho: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 2,
+    borderBottomColor: cores.texto,
   },
+  rotuloTotal: { fontSize: 18, color: cores.texto },
+  total: { fontSize: 34, fontWeight: 'bold', color: cores.texto },
+  botaoNovaLista: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: cores.cinza,
+  },
+  textoNovaLista: { fontSize: 16, color: cores.cinza },
+  lista: { flex: 1 },
+  vazia: { fontSize: 20, color: cores.cinza, textAlign: 'center', padding: 32, lineHeight: 30 },
+  item: { paddingHorizontal: 16, paddingVertical: 14 },
+  nomeItem: { fontSize: 21, fontWeight: 'bold', color: cores.texto },
+  linhaValores: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
+  detalheItem: { fontSize: 19, color: cores.texto },
+  subtotal: { fontSize: 20, fontWeight: 'bold', color: cores.texto },
+  separador: { height: 1, backgroundColor: cores.linha },
+  rodape: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: margens.base,
+    borderTopWidth: 2,
+    borderTopColor: cores.texto,
+  },
+  botaoFoto: { paddingVertical: 20 },
+  linhaBotoes: { flexDirection: 'row', gap: 10 },
+  metade: { flex: 1 },
 });

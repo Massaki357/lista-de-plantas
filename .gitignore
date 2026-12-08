@@ -39,3 +39,9 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# APK gerado e chaves de assinatura
+*.apk
+*.aab
+*.idsig
+*senha*.txt
