@@ -95,3 +95,16 @@ test('precoParaCentavos', () => {
   assert.equal(precoParaCentavos('12,5'), null);
   assert.equal(precoParaCentavos('abc'), null);
 });
+
+test('valor não entra no nome (erro encontrado no teste)', () => {
+  assert.deepEqual(parseEtiqueta(['SUNPATIENS', 'P13-02312', '8,00', 'R$']).nome, 'SUNPATIENS P13-02312');
+  assert.deepEqual(parseEtiqueta(['8,00', 'SUNPATIENS', 'P13-02312']).nome, 'SUNPATIENS P13-02312');
+  assert.deepEqual(parseEtiqueta(['SUNPATIENS R$ 8,00', 'P13-02312']), ESPERADO);
+  assert.deepEqual(parseEtiqueta(['R$ 8,00 SUNPATIENS', 'P13-02312']).nome, 'SUNPATIENS P13-02312');
+  assert.deepEqual(parseEtiqueta(['ORQUIDEA 45,00', 'R$ 45,00']).nome, 'ORQUIDEA');
+});
+
+test('palavras com "RS" não são confundidas com preço', () => {
+  assert.equal(parseEtiqueta(['CURSO 2', 'P13-02312', 'R$ 8,00']).nome, 'CURSO 2 P13-02312');
+  assert.equal(parseEtiqueta(['VERSO', 'R$ 8,00']).nome, 'VERSO');
+});

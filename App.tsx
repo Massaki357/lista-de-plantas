@@ -9,8 +9,8 @@ import { centavosParaTexto, formatarReais, textoParaCentavos } from './src/dinhe
 import { cores, estilos, margens } from './src/estilo.ts';
 import { Formulario, type DadosFormulario } from './src/Formulario.tsx';
 import { acharIgual, novoId, subtotal, totais, type Item } from './src/lista.ts';
-import { lerEtiqueta } from './src/ocr.ts';
-import { parseEtiqueta } from './src/parseEtiqueta.ts';
+import { analisarLeitura } from './src/leitura.ts';
+import { lerEtiqueta, type Leitura } from './src/ocr.ts';
 
 const FORM_VAZIO: DadosFormulario = { nome: '', valor: '', quantidade: '1', lendo: false };
 
@@ -45,25 +45,36 @@ export default function App() {
   async function lerFoto(foto: Foto) {
     const id = ++leituraAtual.current;
     setForm({ ...FORM_VAZIO, lendo: true });
-    let nome = '';
-    let valorCentavos: number | null = null;
-    let falhou = false;
+    let leitura: Leitura | undefined;
+    let erro = '';
     try {
-      const { textos } = await lerEtiqueta(foto.uri, foto.width);
-      ({ nome, valorCentavos } = parseEtiqueta(textos));
-    } catch {
-      falhou = true;
+      leitura = await lerEtiqueta(foto.uri, foto.width);
+    } catch (e) {
+      erro = e instanceof Error ? e.message : String(e);
     }
     if (id !== leituraAtual.current) return; // formulário fechado ou outra leitura começou
+    const { nome, valorCentavos, precisaEscolher } = leitura
+      ? analisarLeitura(leitura.linhas)
+      : { nome: '', valorCentavos: null, precisaEscolher: false };
+    const semTexto = !!leitura && leitura.linhas.length === 0;
     setForm((f) =>
       f
         ? {
             ...f,
             lendo: false,
+            leitura,
+            escolhendo: precisaEscolher,
             nome: f.nome || nome,
             valor: f.valor || (valorCentavos !== null ? centavosParaTexto(valorCentavos) : ''),
-            avisoNome: nome ? undefined : falhou ? 'Não deu para ler. Digite o nome.' : 'Nome não reconhecido. Digite o nome.',
-            avisoValor: valorCentavos !== null ? undefined : 'Valor não reconhecido. Digite o valor.',
+            avisoNome: nome
+              ? undefined
+              : erro
+                ? `Não deu para ler a foto (${erro}). Digite o nome.`
+                : semTexto
+                  ? 'Nenhum texto encontrado na foto. Chegue mais perto da etiqueta ou digite o nome.'
+                  : 'Nome não reconhecido. Marque na foto ou digite.',
+            avisoValor:
+              valorCentavos !== null ? undefined : 'Valor (R$) não reconhecido. Digite o valor.',
           }
         : f
     );
@@ -103,7 +114,13 @@ export default function App() {
     });
   }
 
-  function confirmarForm() {
+  /** Fecha o formulário e, se pedido, já abre a câmera para a próxima etiqueta. */
+  function concluir(proxima: boolean) {
+    fecharForm();
+    if (proxima) aoFotografar();
+  }
+
+  function confirmarForm(proxima: boolean) {
     if (!form) return;
     const nome = form.nome.trim().replace(/\s+/g, ' ');
     const valorCentavos = textoParaCentavos(form.valor);
@@ -124,7 +141,7 @@ export default function App() {
     const igual = acharIgual(itens, nome, valorCentavos);
     if (!igual) {
       setItens((lista) => [...lista, novo]);
-      fecharForm();
+      concluir(proxima);
       return;
     }
     Alert.alert(
@@ -135,7 +152,7 @@ export default function App() {
           text: 'Não, item separado',
           onPress: () => {
             setItens((lista) => [...lista, novo]);
-            fecharForm();
+            concluir(proxima);
           },
         },
         {
@@ -144,7 +161,7 @@ export default function App() {
             setItens((lista) =>
               lista.map((i) => (i.id === igual.id ? { ...i, quantidade: i.quantidade + quantidade } : i))
             );
-            fecharForm();
+            concluir(proxima);
           },
         },
       ]

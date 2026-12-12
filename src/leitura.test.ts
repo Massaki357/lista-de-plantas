@@ -1,0 +1,105 @@
+/// <reference types="node" />
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { analisarLeitura, nomeDaSelecao, ordenarLinhas, type Linha } from './leitura.ts';
+
+const L = (texto: string, x: number, y: number, largura = 300, altura = 40): Linha => ({
+  texto,
+  x,
+  y,
+  largura,
+  altura,
+});
+
+// Etiqueta de referência como o leitor devolve: o preço grande vem primeiro na lista
+const etiqueta = [
+  L('R$ 8,00', 100, 300, 500, 120),
+  L('SUNPATIENS', 140, 100),
+  L('P13-02312', 160, 160),
+  L('NIKEY', 650, 330, 100, 30),
+];
+
+test('ordena pela posição na foto, não pela ordem do leitor', () => {
+  assert.deepEqual(
+    ordenarLinhas(etiqueta).map((l) => l.texto),
+    ['SUNPATIENS', 'P13-02312', 'R$ 8,00', 'NIKEY']
+  );
+});
+
+test('etiqueta limpa: lê direto, sem pedir para marcar', () => {
+  assert.deepEqual(analisarLeitura(etiqueta), {
+    nome: 'SUNPATIENS P13-02312',
+    valorCentavos: 800,
+    precisaEscolher: false,
+  });
+});
+
+test('valor nunca entra no nome, mesmo com R$ e número separados', () => {
+  const r = analisarLeitura([
+    L('8,00', 220, 300, 300, 120),
+    L('SUNPATIENS', 140, 100),
+    L('P13-02312', 160, 160),
+    L('R$', 100, 300, 100, 120),
+  ]);
+  assert.equal(r.nome, 'SUNPATIENS P13-02312');
+  assert.equal(r.valorCentavos, 800);
+});
+
+test('foto com outros textos além da etiqueta: pede para marcar o nome', () => {
+  const r = analisarLeitura([
+    ...etiqueta,
+    L('PROMOÇÃO DA SEMANA', 50, 700),
+    L('Leve 3 pague 2', 50, 760),
+  ]);
+  assert.equal(r.precisaEscolher, true);
+  assert.equal(r.valorCentavos, 800);
+});
+
+test('letras miúdas do logo não contam como texto extra', () => {
+  const r = analisarLeitura([
+    ...etiqueta,
+    L('flores e plantas', 640, 365, 120, 10),
+    L('desde 1990', 640, 378, 120, 10),
+  ]);
+  assert.equal(r.precisaEscolher, false);
+});
+
+test('sem nome reconhecido mas com texto na foto: pede para marcar', () => {
+  const r = analisarLeitura([L('BEGONIA', 100, 100), L('R$', 100, 200)]);
+  assert.equal(r.nome, '');
+  assert.equal(r.precisaEscolher, true);
+});
+
+test('foto sem texto nenhum: não pede para marcar', () => {
+  assert.deepEqual(analisarLeitura([]), { nome: '', valorCentavos: null, precisaEscolher: false });
+});
+
+test('nome a partir das linhas marcadas, em ordem de leitura, sem preço', () => {
+  assert.equal(
+    nomeDaSelecao([L('P13 - O2312', 160, 160), L('SUNPATIENS', 140, 100), L('R$ 8,00', 100, 300)]),
+    'SUNPATIENS P13-02312'
+  );
+});
+
+test('texto de cartaz acima da etiqueta não entra no nome e faz pedir para marcar', () => {
+  const r = analisarLeitura([
+    L('PROMOCAO DA SEMANA', 50, 10, 600, 50),
+    L('LEVE 3 PAGUE 2', 50, 70, 500, 50),
+    // etiqueta mais abaixo na foto, separada do cartaz
+    ...etiqueta.map((l) => ({ ...l, y: l.y + 400 })),
+  ]);
+  assert.equal(r.nome, 'SUNPATIENS P13-02312');
+  assert.equal(r.valorCentavos, 800);
+  assert.equal(r.precisaEscolher, true);
+});
+
+test('nome em duas linhas coladas acima do código continua inteiro', () => {
+  const r = analisarLeitura([
+    L('BEGONIA', 140, 50),
+    L('REX VERDE', 140, 100),
+    L('P15-00123', 160, 150),
+    L('R$ 25,90', 100, 220, 500, 120),
+  ]);
+  assert.equal(r.nome, 'BEGONIA REX VERDE P15-00123');
+  assert.equal(r.precisaEscolher, false);
+});

@@ -7,14 +7,14 @@ export type ResultadoCamera =
   | { tipo: 'cancelado' }
   | { tipo: 'sem-permissao' };
 
-/** Abre a câmera do sistema com recorte, para enquadrar só a etiqueta. */
+/** Abre a câmera do sistema. A foto vai direto para a leitura, sem tela de recorte. */
 export async function fotografar(): Promise<ResultadoCamera> {
   const permissao = await ImagePicker.requestCameraPermissionsAsync();
   if (!permissao.granted) return { tipo: 'sem-permissao' };
   const r = await ImagePicker.launchCameraAsync({
     mediaTypes: ['images'],
-    allowsEditing: true,
-    quality: 0.8,
+    allowsEditing: false, // sem recorte: foto direto para a leitura (mais rápido)
+    quality: 0.7,
   });
   if (r.canceled || !r.assets?.length) return { tipo: 'cancelado' };
   return { tipo: 'foto', foto: { uri: r.assets[0].uri, width: r.assets[0].width } };

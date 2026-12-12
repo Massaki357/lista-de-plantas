@@ -7,9 +7,10 @@ App Android para montar a lista de produtos fotografando a etiqueta de preço e 
 1. No celular, abra a página de versões: <https://github.com/Massaki357/lista-de-plantas/releases/latest> e toque em `lista-plantas.apk` para baixar.
 2. Toque no arquivo baixado. Se aparecer "instalação bloqueada", toque em **Configurações** e ative **Permitir desta fonte** para o app que abriu o arquivo (Chrome, Arquivos…). Volte e toque em **Instalar**.
 3. Abra **Lista de Plantas**. Na primeira foto, permita o uso da câmera.
-4. Na primeira leitura, o celular precisa de **internet**: o leitor de texto é baixado pelo Google Play Services uma única vez. Depois funciona sem internet.
 
-Requisitos: Android 7 ou superior, com Google Play Services.
+A leitura da etiqueta funciona sem internet: o leitor de texto vem dentro do app.
+
+Requisito: Android 7 ou superior.
 
 ## Atualizações
 
@@ -19,7 +20,9 @@ Na primeira atualização o Android pede para **permitir que a Lista de Plantas 
 
 ## Uso
 
-- **Fotografar etiqueta**: tire a foto, recorte só a etiqueta e confirme. O formulário abre preenchido; confira nome, valor e quantidade e toque em **Adicionar**.
+- **Fotografar etiqueta**: tire a foto e confirme (sem recorte). O formulário abre preenchido; confira nome, valor e quantidade e toque em **Adicionar**.
+- **Adicionar e tirar outra foto**: adiciona o item e já abre a câmera para a próxima etiqueta.
+- **Marcar o nome na foto**: se a foto pegar outros textos além da etiqueta, o app mostra a foto com cada linha de texto destacada. Passe o dedo sobre as linhas do nome (elas ficam verdes; passar de novo desmarca) e toque em **Usar este nome**. O valor é sempre o que vem depois do R$. Esse botão também fica no formulário para corrigir o nome quando quiser.
 - **Digitar item**: abre o formulário vazio.
 - Toque num item para editar ou **Excluir**.
 - **Compartilhar Excel**: gera `lista-AAAA-MM-DD.xlsx` e abre o menu para WhatsApp, Discord etc.
@@ -40,6 +43,8 @@ Gerar o APK (Windows, precisa do Android Studio instalado):
 ```
 
 O script copia o projeto para `C:\b\etiquetas` (o caminho original é longo demais para a compilação C++ no Windows), compila, assina e coloca `lista-plantas.apk` na pasta `LISTAR PRODUTOS`. A pasta `android/` é gerada pelo `expo prebuild` a partir do `app.json`; não edite à mão.
+
+A minificação (R8) fica **desligada** no `app.json` de propósito: com ela, o leitor de texto (ML Kit) quebra no APK de release.
 
 ### Publicar uma nova versão
 
@@ -65,6 +70,9 @@ Desenvolvimento com recarga ao vivo: instale um *development build* (`npx expo r
 | `src/Formulario.tsx` | Modal de adicionar/editar |
 | `src/parseEtiqueta.ts` | Interpreta o texto lido da etiqueta (função pura, com testes) |
 | `src/ocr.ts` | Reduz a foto para 1280 px e faz a leitura no aparelho |
+| `modules/leitor-etiqueta/` | Módulo nativo: lê o texto com o ML Kit (embutido) e devolve cada linha com a posição |
+| `src/leitura.ts` | Ordena as linhas pela posição, separa o nome e decide quando pedir para marcar (com testes) |
+| `src/SelecionarNome.tsx` | Tela de marcar o nome passando o dedo na foto |
 | `src/camera.ts` | Abre a câmera e recupera a foto se o Android fechar o app |
 | `src/dinheiro.ts` | Centavos ↔ texto |
 | `src/lista.ts` | Item, totais, item repetido |

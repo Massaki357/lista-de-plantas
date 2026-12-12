@@ -14,7 +14,7 @@ $keystore = Join-Path $chaves 'lista-plantas.jks'
 $senha    = Join-Path $chaves 'lista-plantas-senha.txt'
 if (-not (Test-Path $keystore) -or -not (Test-Path $senha)) { throw "Chave de assinatura não encontrada em $chaves" }
 
-robocopy $origem $destino /MIR /NFL /NDL /NJH /NJS /XD node_modules .git .expo android ios | Out-Null
+robocopy $origem $destino /MIR /NFL /NDL /NJH /NJS /XD node_modules .git .expo (Join-Path $origem "android") (Join-Path $origem "ios") | Out-Null
 if ($LASTEXITCODE -ge 8) { throw "Falha ao copiar o projeto (robocopy $LASTEXITCODE)" }
 
 Set-Location $destino

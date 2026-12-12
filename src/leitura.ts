@@ -1,0 +1,109 @@
+// Interpreta as linhas lidas da foto usando a posição de cada uma (funções puras).
+import { limparLinhaNome, nomeDasLinhas, parseEtiqueta, temCodigo } from './parseEtiqueta.ts';
+
+export type Linha = {
+  texto: string;
+  x: number;
+  y: number;
+  largura: number;
+  altura: number;
+};
+
+export type Analise = {
+  nome: string;
+  valorCentavos: number | null;
+  /** true quando a foto tem texto além da etiqueta e a pessoa deve marcar o nome. */
+  precisaEscolher: boolean;
+};
+
+/** Quantas linhas "sobrando" fazem o app pedir para marcar o nome. */
+const LIMITE_EXTRAS = 2;
+
+const centroY = (l: Linha) => l.y + l.altura / 2;
+
+/** Ordem de leitura: de cima para baixo e, na mesma altura, da esquerda para a direita. */
+export function ordenarLinhas(linhas: Linha[]): Linha[] {
+  const porAltura = [...linhas].sort((a, b) => centroY(a) - centroY(b));
+  const fileiras: Linha[][] = [];
+  for (const l of porAltura) {
+    const ultima = fileiras[fileiras.length - 1];
+    const ref = ultima?.[0];
+    // Mesma fileira: as duas linhas se sobrepõem na vertical em pelo menos metade da menor
+    const sobreposicao = ref
+      ? Math.min(l.y + l.altura, ref.y + ref.altura) - Math.max(l.y, ref.y)
+      : 0;
+    if (ref && sobreposicao >= Math.min(l.altura, ref.altura) / 2) {
+      ultima.push(l);
+    } else {
+      fileiras.push([l]);
+    }
+  }
+  return fileiras.flatMap((f) => f.sort((a, b) => a.x - b.x));
+}
+
+const temPalavra = (s: string) => /[A-Za-zÀ-ÿ]{2,}/.test(s);
+const RE_LOGO = /^(N\s*K|.*N\s*I\s*K\s*E\s*Y.*)$/i;
+
+function mediana(valores: number[]) {
+  if (!valores.length) return 0;
+  const v = [...valores].sort((a, b) => a - b);
+  return v[Math.floor(v.length / 2)];
+}
+
+/**
+ * Lê nome e valor e decide se a foto tem texto demais.
+ * Linhas "sobrando" são as que têm palavras mas não entraram no nome nem são preço ou logo.
+ * Textos bem menores que o nome (letras miúdas do logo) não contam.
+ */
+export function analisarLeitura(linhas: Linha[]): Analise {
+  const ordenadas = ordenarLinhas(linhas);
+  const lido = parseEtiqueta(ordenadas.map((l) => l.texto));
+  const { valorCentavos } = lido;
+  const iCodigo = ordenadas.findIndex((l) => temCodigo(l.texto));
+  // Com o código achado, o nome são só as linhas coladas acima dele na foto
+  const nome = iCodigo >= 0 ? nomeDasLinhas(blocoDoNome(ordenadas, iCodigo).map((l) => l.texto)) : lido.nome;
+
+  const comPalavra = ordenadas.filter(
+    (l) => temPalavra(limparLinhaNome(l.texto)) && !RE_LOGO.test(l.texto.trim())
+  );
+  if (!nome) {
+    return { nome, valorCentavos, precisaEscolher: comPalavra.length > 0 };
+  }
+
+  const noNome = (l: Linha) => {
+    const parte = nomeDasLinhas([l.texto]);
+    return parte !== '' && nome.includes(parte);
+  };
+  const alturaNome = mediana(ordenadas.filter(noNome).map((l) => l.altura));
+  const extras = comPalavra.filter((l) => !noNome(l) && l.altura >= alturaNome * 0.5);
+
+  return { nome, valorCentavos, precisaEscolher: extras.length >= LIMITE_EXTRAS };
+}
+
+const sobrepoeX = (a: Linha, b: Linha) =>
+  Math.min(a.x + a.largura, b.x + b.largura) - Math.max(a.x, b.x) > 0;
+
+/**
+ * Linhas do nome: o código e as linhas logo acima dele, alinhadas com ele e sem vão grande
+ * entre uma e outra. Textos mais distantes (cartazes, outras etiquetas) ficam de fora.
+ */
+function blocoDoNome(ordenadas: Linha[], iCodigo: number): Linha[] {
+  const codigo = ordenadas[iCodigo];
+  const bloco: Linha[] = [codigo];
+  let topo = codigo;
+  for (let i = iCodigo - 1; i >= 0; i--) {
+    const l = ordenadas[i];
+    if (!sobrepoeX(l, codigo)) continue;
+    const vao = topo.y - (l.y + l.altura);
+    if (vao > Math.max(l.altura, topo.altura) * 1.2) break;
+    if (vao < -topo.altura / 2) continue; // mesma fileira do código
+    bloco.unshift(l);
+    topo = l;
+  }
+  return bloco;
+}
+
+/** Nome a partir das linhas marcadas pela pessoa, na ordem de leitura. */
+export function nomeDaSelecao(linhas: Linha[]): string {
+  return nomeDasLinhas(ordenarLinhas(linhas).map((l) => l.texto));
+}

@@ -9,6 +9,8 @@ import {
   View,
 } from 'react-native';
 import { cores, estilos, margens } from './estilo.ts';
+import type { Leitura } from './ocr.ts';
+import { SelecionarNome } from './SelecionarNome.tsx';
 
 export type DadosFormulario = {
   /** id do item em edição; ausente quando é item novo */
@@ -20,12 +22,17 @@ export type DadosFormulario = {
   /** Avisos curtos quando a leitura não reconheceu um campo */
   avisoNome?: string;
   avisoValor?: string;
+  /** Foto lida, para marcar o nome com o dedo */
+  leitura?: Leitura;
+  /** true mostra a tela de marcar o nome na foto */
+  escolhendo?: boolean;
 };
 
 type Props = {
   dados: DadosFormulario | null;
   onMudar: (dados: Partial<DadosFormulario>) => void;
-  onConfirmar: () => void;
+  /** proxima = true: adiciona e já abre a câmera para a próxima etiqueta */
+  onConfirmar: (proxima: boolean) => void;
   onCancelar: () => void;
   onExcluir: () => void;
 };
@@ -38,6 +45,27 @@ export function Formulario({ dados, onMudar, onConfirmar, onCancelar, onExcluir 
   function mudarQuantidade(delta: number) {
     const atual = Number.isFinite(qtd) ? qtd : 1;
     onMudar({ quantidade: String(Math.max(1, atual + delta)) });
+  }
+
+  const podeMarcar = !!dados.leitura && dados.leitura.linhas.length > 0;
+
+  if (dados.escolhendo && dados.leitura) {
+    return (
+      <Modal
+        visible
+        animationType="none"
+        statusBarTranslucent
+        navigationBarTranslucent
+        onRequestClose={() => onMudar({ escolhendo: false })}
+      >
+        <SelecionarNome
+          key={dados.leitura.uri}
+          leitura={dados.leitura}
+          onUsar={(nome) => onMudar({ nome, escolhendo: false, avisoNome: undefined })}
+          onVoltar={() => onMudar({ escolhendo: false })}
+        />
+      </Modal>
+    );
   }
 
   return (
@@ -73,6 +101,14 @@ export function Formulario({ dados, onMudar, onConfirmar, onCancelar, onExcluir 
           placeholderTextColor={cores.cinza}
         />
         {dados.avisoNome && <Text style={styles.aviso}>{dados.avisoNome}</Text>}
+        {podeMarcar && !dados.lendo && (
+          <Pressable
+            style={[estilos.botao, estilos.botaoSecundario, styles.botaoMarcar]}
+            onPress={() => onMudar({ escolhendo: true })}
+          >
+            <Text style={estilos.textoBotaoSecundario}>Marcar o nome na foto</Text>
+          </Pressable>
+        )}
 
         <Text style={styles.rotulo}>Valor (R$)</Text>
         <TextInput
@@ -113,11 +149,20 @@ export function Formulario({ dados, onMudar, onConfirmar, onCancelar, onExcluir 
 
         <Pressable
           style={[estilos.botao, estilos.botaoPrincipal, dados.lendo && estilos.desativado]}
-          onPress={onConfirmar}
+          onPress={() => onConfirmar(false)}
           disabled={dados.lendo}
         >
           <Text style={estilos.textoBotaoPrincipal}>{editando ? 'Salvar' : 'Adicionar'}</Text>
         </Pressable>
+        {!editando && (
+          <Pressable
+            style={[estilos.botao, estilos.botaoSecundario, dados.lendo && estilos.desativado]}
+            onPress={() => onConfirmar(true)}
+            disabled={dados.lendo}
+          >
+            <Text style={estilos.textoBotaoSecundario}>Adicionar e tirar outra foto</Text>
+          </Pressable>
+        )}
         <Pressable style={[estilos.botao, estilos.botaoSecundario]} onPress={onCancelar}>
           <Text style={estilos.textoBotaoSecundario}>Cancelar</Text>
         </Pressable>
@@ -149,6 +194,7 @@ const styles = StyleSheet.create({
     backgroundColor: cores.fundo,
   },
   aviso: { fontSize: 18, color: cores.vermelho, marginTop: 6 },
+  botaoMarcar: { marginTop: 10, marginBottom: 0 },
   linhaQtd: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 28 },
   botaoQtd: {
     width: 72,
