@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { cores, estilos, margens } from './estilo.ts';
 import type { Leitura } from './ocr.ts';
+import { centavosParaTexto } from './dinheiro.ts';
 import { SelecionarNome } from './SelecionarNome.tsx';
 
 export type DadosFormulario = {
@@ -61,7 +62,17 @@ export function Formulario({ dados, onMudar, onConfirmar, onCancelar, onExcluir 
         <SelecionarNome
           key={dados.leitura.uri}
           leitura={dados.leitura}
-          onUsar={(nome) => onMudar({ nome, escolhendo: false, avisoNome: undefined })}
+          valor={dados.valor}
+          onUsar={(nome, valorCentavos) =>
+            onMudar({
+              nome,
+              escolhendo: false,
+              avisoNome: undefined,
+              ...(valorCentavos !== null
+                ? { valor: centavosParaTexto(valorCentavos), avisoValor: undefined }
+                : {}),
+            })
+          }
           onVoltar={() => onMudar({ escolhendo: false })}
         />
       </Modal>

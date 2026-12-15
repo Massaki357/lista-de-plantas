@@ -30,7 +30,7 @@ Se algo falhar, a mensagem mostra o motivo e o botão **Baixar pelo navegador** 
 
 - **Fotografar etiqueta**: tire a foto e confirme (sem recorte). O formulário abre preenchido; confira nome, valor e quantidade e toque em **Adicionar**.
 - **Adicionar e tirar outra foto**: adiciona o item e já abre a câmera para a próxima etiqueta.
-- **Marcar o nome na foto**: se a foto pegar outros textos além da etiqueta, o app mostra a foto com cada linha de texto destacada. Passe o dedo sobre as linhas do nome (elas ficam verdes; passar de novo desmarca) e toque em **Usar este nome**. O valor é sempre o que vem depois do R$. Esse botão também fica no formulário para corrigir o nome quando quiser.
+- **Marcar o nome na foto**: se a foto pegar outros textos além da etiqueta, o app mostra a foto com cada linha de texto destacada. Passe o dedo sobre as linhas do nome (elas ficam verdes; passar de novo desmarca) e toque em **Usar este nome**. O nome sai sempre de cima para baixo, na ordem da etiqueta. O valor é o que vem depois do R$ e aparece embaixo da foto; se não aparecer, passe o dedo no preço também. Esse botão também fica no formulário para corrigir o nome quando quiser.
 - **Digitar item**: abre o formulário vazio.
 - Toque num item para editar ou **Excluir**.
 - **Compartilhar Excel**: gera `lista-AAAA-MM-DD.xlsx` e abre o menu para WhatsApp, Discord etc.

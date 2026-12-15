@@ -1,7 +1,13 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { analisarLeitura, nomeDaSelecao, ordenarLinhas, type Linha } from './leitura.ts';
+import {
+  analisarLeitura,
+  nomeDaSelecao,
+  ordenarLinhas,
+  valorDaSelecao,
+  type Linha,
+} from './leitura.ts';
 
 const L = (texto: string, x: number, y: number, largura = 300, altura = 40): Linha => ({
   texto,
@@ -102,4 +108,64 @@ test('nome em duas linhas coladas acima do código continua inteiro', () => {
   ]);
   assert.equal(r.nome, 'BEGONIA REX VERDE P15-00123');
   assert.equal(r.precisaEscolher, false);
+});
+
+test('linhas uma acima da outra seguem de cima para baixo, mesmo com caixas que se cruzam', () => {
+  // Foto torta: as caixas se sobrepõem na vertical e "REDONDA 1" começa mais à esquerda
+  const jardineira = L('JARDINEIRA', 200, 100, 400, 100);
+  const redonda = L('REDONDA 1', 150, 150, 300, 100);
+  assert.equal(nomeDaSelecao([redonda, jardineira]), 'JARDINEIRA REDONDA 1');
+  assert.equal(nomeDaSelecao([jardineira, redonda]), 'JARDINEIRA REDONDA 1');
+});
+
+test('textos lado a lado continuam da esquerda para a direita', () => {
+  assert.deepEqual(
+    ordenarLinhas([L('VERDE', 400, 105, 200, 40), L('BEGONIA', 100, 100, 250, 40)]).map(
+      (l) => l.texto
+    ),
+    ['BEGONIA', 'VERDE']
+  );
+});
+
+const cartaz = [
+  L('PROMOCAO DA SEMANA', 50, 10, 600, 50),
+  L('LEVE 3 PAGUE 2', 50, 70, 500, 50),
+];
+
+test('valor com R$ pequeno no alto e o número grande ao lado', () => {
+  const r = analisarLeitura([
+    ...cartaz,
+    L('JARDINEIRA', 140, 200),
+    L('REDONDA 1', 140, 250),
+    L('R$', 100, 330, 60, 40),
+    L('VASO PLASTICO', 140, 360, 200, 30),
+    L('19,90', 180, 320, 300, 120),
+  ]);
+  assert.equal(r.valorCentavos, 1990);
+});
+
+test('valor com centavos pequenos separados (R$ 12 90)', () => {
+  const r = analisarLeitura([
+    ...cartaz,
+    L('JARDINEIRA', 140, 200),
+    L('R$', 100, 300, 60, 40),
+    L('12', 180, 290, 150, 120),
+    L('90', 340, 290, 60, 50),
+  ]);
+  assert.equal(r.valorCentavos, 1290);
+});
+
+test('sem R$ legível: usa o maior número com centavos', () => {
+  const r = analisarLeitura([
+    ...cartaz,
+    L('JARDINEIRA', 140, 200),
+    L('0,50', 600, 500, 60, 20),
+    L('8,00', 180, 300, 300, 120),
+  ]);
+  assert.equal(r.valorCentavos, 800);
+});
+
+test('valor das linhas marcadas pela pessoa', () => {
+  assert.equal(valorDaSelecao([L('JARDINEIRA', 140, 200), L('R$ 19,90', 100, 300)]), 1990);
+  assert.equal(valorDaSelecao([L('JARDINEIRA', 140, 200)]), null);
 });

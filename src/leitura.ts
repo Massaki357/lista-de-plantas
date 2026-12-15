@@ -1,5 +1,11 @@
 // Interpreta as linhas lidas da foto usando a posição de cada uma (funções puras).
-import { limparLinhaNome, nomeDasLinhas, parseEtiqueta, temCodigo } from './parseEtiqueta.ts';
+import {
+  limparLinhaNome,
+  nomeDasLinhas,
+  parseEtiqueta,
+  precoParaCentavos,
+  temCodigo,
+} from './parseEtiqueta.ts';
 
 export type Linha = {
   texto: string;
@@ -21,7 +27,15 @@ const LIMITE_EXTRAS = 2;
 
 const centroY = (l: Linha) => l.y + l.altura / 2;
 
-/** Ordem de leitura: de cima para baixo e, na mesma altura, da esquerda para a direita. */
+const sobrepoeX = (a: Linha, b: Linha) =>
+  Math.min(a.x + a.largura, b.x + b.largura) - Math.max(a.x, b.x) > 0;
+
+/**
+ * Ordem de leitura: de cima para baixo e, na mesma altura, da esquerda para a direita.
+ * Duas linhas só ficam na mesma fileira se estiverem lado a lado (sem se cruzar na
+ * horizontal). Linhas uma em cima da outra seguem a ordem de cima para baixo, mesmo
+ * com a foto um pouco torta.
+ */
 export function ordenarLinhas(linhas: Linha[]): Linha[] {
   const porAltura = [...linhas].sort((a, b) => centroY(a) - centroY(b));
   const fileiras: Linha[][] = [];
@@ -32,7 +46,8 @@ export function ordenarLinhas(linhas: Linha[]): Linha[] {
     const sobreposicao = ref
       ? Math.min(l.y + l.altura, ref.y + ref.altura) - Math.max(l.y, ref.y)
       : 0;
-    if (ref && sobreposicao >= Math.min(l.altura, ref.altura) / 2) {
+    const ladoALado = !!ultima && ultima.every((o) => !sobrepoeX(o, l));
+    if (ref && ladoALado && sobreposicao >= Math.min(l.altura, ref.altura) / 2) {
       ultima.push(l);
     } else {
       fileiras.push([l]);
@@ -58,7 +73,7 @@ function mediana(valores: number[]) {
 export function analisarLeitura(linhas: Linha[]): Analise {
   const ordenadas = ordenarLinhas(linhas);
   const lido = parseEtiqueta(ordenadas.map((l) => l.texto));
-  const { valorCentavos } = lido;
+  const valorCentavos = lido.valorCentavos ?? valorPelaPosicao(ordenadas);
   const iCodigo = ordenadas.findIndex((l) => temCodigo(l.texto));
   // Com o código achado, o nome são só as linhas coladas acima dele na foto
   const nome = iCodigo >= 0 ? nomeDasLinhas(blocoDoNome(ordenadas, iCodigo).map((l) => l.texto)) : lido.nome;
@@ -79,9 +94,6 @@ export function analisarLeitura(linhas: Linha[]): Analise {
 
   return { nome, valorCentavos, precisaEscolher: extras.length >= LIMITE_EXTRAS };
 }
-
-const sobrepoeX = (a: Linha, b: Linha) =>
-  Math.min(a.x + a.largura, b.x + b.largura) - Math.max(a.x, b.x) > 0;
 
 /**
  * Linhas do nome: o código e as linhas logo acima dele, alinhadas com ele e sem vão grande
@@ -106,4 +118,59 @@ function blocoDoNome(ordenadas: Linha[], iCodigo: number): Linha[] {
 /** Nome a partir das linhas marcadas pela pessoa, na ordem de leitura. */
 export function nomeDaSelecao(linhas: Linha[]): string {
   return nomeDasLinhas(ordenarLinhas(linhas).map((l) => l.texto));
+}
+
+/** "R$" sozinho (ou como o leitor costuma confundir: RS, R5, R, $). */
+const RE_SIMBOLO = /^(R\s*[$S5]?|\$)$/i;
+/** Linha que é só um número com centavos: 8,00 / 1.250,00 / 8.00 */
+const RE_SO_NUMERO = /^[0-9oO]{1,3}(?:[.,][0-9oO]{3})*\s*[.,]\s*[0-9oO]{2}$/;
+/** Linha que é só um número (reais ou centavos separados: "12" e "90"). */
+const RE_INTEIRO = /^[0-9oO]{1,5}$/;
+
+/**
+ * Valor pela posição, quando o texto sozinho não bastou:
+ * 1. o número logo à direita do "R$" (centavos pequenos ao lado também valem: 12 e 90);
+ * 2. senão, o maior número com centavos da foto (o preço é o texto maior da etiqueta).
+ */
+function valorPelaPosicao(linhas: Linha[]): number | null {
+  for (const s of linhas.filter((l) => RE_SIMBOLO.test(l.texto.trim()))) {
+    const naFaixa = (l: Linha) =>
+      l !== s && l.y < s.y + s.altura * 2 && l.y + l.altura > s.y - s.altura;
+    const numero = linhas
+      .filter(
+        (l) =>
+          naFaixa(l) &&
+          l.x >= s.x + s.largura * 0.5 &&
+          l.x - (s.x + s.largura) < s.altura * 4
+      )
+      .sort((a, b) => a.x - b.x)[0];
+    if (!numero) continue;
+    const texto = numero.texto.trim();
+    const direto = precoParaCentavos(texto);
+    if (direto !== null) return direto;
+    // Centavos pequenos logo depois do número: R$ 12 ⁹⁰
+    const centavos = linhas
+      .filter(
+        (l) =>
+          l !== numero &&
+          naFaixa(l) &&
+          l.x >= numero.x + numero.largura * 0.5 &&
+          l.x - (numero.x + numero.largura) < numero.altura
+      )
+      .sort((a, b) => a.x - b.x)[0];
+    const c = centavos?.texto.trim();
+    if (RE_INTEIRO.test(texto) && c && /^[0-9oO]{2}$/.test(c)) {
+      return precoParaCentavos(`${texto},${c}`);
+    }
+  }
+  const numeros = linhas
+    .filter((l) => RE_SO_NUMERO.test(l.texto.trim()))
+    .sort((a, b) => b.altura - a.altura);
+  return numeros.length ? precoParaCentavos(numeros[0].texto.trim()) : null;
+}
+
+/** Valor a partir das linhas marcadas pela pessoa (se ela passou o dedo no preço também). */
+export function valorDaSelecao(linhas: Linha[]): number | null {
+  const ordenadas = ordenarLinhas(linhas);
+  return parseEtiqueta(ordenadas.map((l) => l.texto)).valorCentavos ?? valorPelaPosicao(ordenadas);
 }

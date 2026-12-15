@@ -10,12 +10,16 @@ import {
   type GestureResponderEvent,
 } from 'react-native';
 import { cores, estilos, margens } from './estilo.ts';
-import { nomeDaSelecao } from './leitura.ts';
+import { formatarReais, textoParaCentavos } from './dinheiro.ts';
+import { nomeDaSelecao, valorDaSelecao } from './leitura.ts';
 import type { Leitura } from './ocr.ts';
 
 type Props = {
   leitura: Leitura;
-  onUsar: (nome: string) => void;
+  /** Valor já lido da foto (texto do formulário, ex.: "8,00"), vazio se não leu. */
+  valor: string;
+  /** valorCentavos vem das linhas marcadas, se a pessoa marcou o preço também. */
+  onUsar: (nome: string, valorCentavos: number | null) => void;
   onVoltar: () => void;
 };
 
@@ -23,7 +27,7 @@ type Props = {
  * Mostra a foto com as linhas de texto encontradas. A pessoa passa o dedo
  * sobre as linhas do nome (ou toca nelas); passar de novo sobre uma marcada desmarca.
  */
-export function SelecionarNome({ leitura, onUsar, onVoltar }: Props) {
+export function SelecionarNome({ leitura, valor, onUsar, onVoltar }: Props) {
   const tela = useWindowDimensions();
   const maxLargura = tela.width - 32;
   const maxAltura = tela.height * 0.55;
@@ -86,14 +90,17 @@ export function SelecionarNome({ leitura, onUsar, onVoltar }: Props) {
     })
   ).current;
 
-  const nome = nomeDaSelecao(leitura.linhas.filter((_, i) => marcadas.has(i)));
+  const selecionadas = leitura.linhas.filter((_, i) => marcadas.has(i));
+  const nome = nomeDaSelecao(selecionadas);
+  const valorMarcado = valorDaSelecao(selecionadas);
+  const valorAtual = valorMarcado ?? textoParaCentavos(valor);
 
   return (
     <View style={styles.tela}>
       <Text style={styles.titulo}>Passe o dedo sobre o nome</Text>
       <Text style={styles.ajuda}>
-        A foto tem outros textos. Marque só as linhas do nome do produto. O valor (R$) é lido
-        sozinho.
+        Marque as linhas do nome do produto. Se o valor não aparecer embaixo, passe o dedo no
+        preço também.
       </Text>
 
       <View style={[styles.foto, { width: largura, height: altura }]} {...gesto.panHandlers}>
@@ -123,10 +130,13 @@ export function SelecionarNome({ leitura, onUsar, onVoltar }: Props) {
       <Text style={styles.nome} numberOfLines={2}>
         {nome ? `Nome: ${nome}` : 'Nenhuma linha marcada'}
       </Text>
+      <Text style={[styles.valor, valorAtual === null && styles.semValor]}>
+        {valorAtual !== null ? `Valor: ${formatarReais(valorAtual)}` : 'Valor não lido: marque o preço'}
+      </Text>
 
       <Pressable
         style={[estilos.botao, estilos.botaoPrincipal, !nome && estilos.desativado]}
-        onPress={() => onUsar(nome)}
+        onPress={() => onUsar(nome, valorMarcado)}
         disabled={!nome}
       >
         <Text style={estilos.textoBotaoPrincipal}>Usar este nome</Text>
@@ -156,5 +166,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   caixaMarcada: { borderColor: '#00e676', backgroundColor: 'rgba(0, 230, 118, 0.35)' },
-  nome: { fontSize: 20, fontWeight: 'bold', color: cores.texto, marginVertical: 12 },
+  nome: { fontSize: 20, fontWeight: 'bold', color: cores.texto, marginTop: 12 },
+  valor: { fontSize: 20, fontWeight: 'bold', color: cores.texto, marginTop: 4, marginBottom: 12 },
+  semValor: { color: cores.vermelho },
 });
