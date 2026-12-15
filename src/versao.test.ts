@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { avaliarRelease, ehMaisNova } from './versao.ts';
+import { avaliarRelease, ehMaisNova, espacoNecessario } from './versao.ts';
 
 test('comparação de versões', () => {
   assert.equal(ehMaisNova('v1.0.1', '1.0.0'), true);
@@ -48,4 +48,10 @@ test('release ignorada: mesma versão, sem APK, rascunho, pré-lançamento ou li
     null
   );
   assert.equal(avaliarRelease({}, '1.0.0'), null);
+});
+
+test('espaço necessário para atualizar', () => {
+  const MB = 1048576;
+  assert.equal(espacoNecessario(56 * MB), 140 * MB + 50 * MB);
+  assert.equal(espacoNecessario(0), 150 * MB + 50 * MB);
 });

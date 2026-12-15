@@ -52,3 +52,15 @@ export function avaliarRelease(release: ReleaseGitHub, atual: string): NovaVersa
     notas: typeof release.body === 'string' ? release.body.trim() : '',
   };
 }
+
+/** Tamanho padrão quando o GitHub não informa o tamanho do APK. */
+const TAMANHO_PADRAO = 60 * 1048576;
+
+/**
+ * Espaço livre que a atualização precisa: o APK baixado, a cópia que o Android
+ * faz ao instalar e a otimização do app (cerca de 2,5× o APK) e mais 50 MB de folga.
+ */
+export function espacoNecessario(tamanhoApk: number): number {
+  const apk = tamanhoApk > 0 ? tamanhoApk : TAMANHO_PADRAO;
+  return Math.ceil(apk * 2.5) + 50 * 1048576;
+}

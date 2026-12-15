@@ -16,7 +16,15 @@ Requisito: Android 7 ou superior.
 
 Sempre que o app é aberto (com internet), ele verifica se há uma versão nova no GitHub Releases. Se houver, aparece a mensagem **Nova versão disponível** com o botão **Atualizar**: o app baixa a versão nova e abre a tela de instalação do Android; basta tocar em **Instalar** (ou **Atualizar**). A lista salva é mantida.
 
-Na primeira atualização o Android pede para **permitir que a Lista de Plantas instale apps**: toque em **Configurações**, ative a opção, volte e confirme. O Android não permite que um app se instale sem essa confirmação da pessoa.
+Na primeira atualização o Android pede para **permitir que a Lista de Plantas instale apps**: toque em **Configurações**, ative **Permitir desta fonte** e volte. O Android fecha a instalação nesse momento: toque em **Atualizar** de novo (não baixa outra vez) e confirme. O Android não permite que um app se instale sem essa confirmação da pessoa.
+
+Outros avisos que podem aparecer:
+
+- **Google Play Protect – verificação recomendada**: toque em **Mais detalhes** → **Instalar sem verificar** (ou em **Verificar app** e aguarde).
+- **Pouco espaço no celular**: a atualização precisa de cerca de 2,5× o tamanho do APK livre (≈ 190 MB para um APK de 55 MB). O app avisa antes de baixar.
+- **App não instalado / conflito com pacote existente**: o app instalado foi assinado com outra chave (por exemplo, um APK de teste). Desinstale o app e instale pela página [Releases](https://github.com/Massaki357/lista-de-plantas/releases/latest). A lista salva no celular se perde nesse caso; compartilhe o Excel antes.
+
+Se algo falhar, a mensagem mostra o motivo e o botão **Baixar pelo navegador** abre a página da última versão.
 
 ## Uso
 
