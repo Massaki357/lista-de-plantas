@@ -8,11 +8,11 @@ import { compartilharExcel } from './src/compartilhar.ts';
 import { centavosParaTexto, formatarReais, textoParaCentavos } from './src/dinheiro.ts';
 import { cores, estilos, margens } from './src/estilo.ts';
 import { Formulario, type DadosFormulario } from './src/Formulario.tsx';
-import { acharIgual, novoId, subtotal, totais, type Item } from './src/lista.ts';
+import { acharIgual, juntarObservacoes, novoId, totalUnidades, type Item } from './src/lista.ts';
 import { analisarLeitura } from './src/leitura.ts';
 import { lerEtiqueta, type Leitura } from './src/ocr.ts';
 
-const FORM_VAZIO: DadosFormulario = { nome: '', valor: '', quantidade: '1', lendo: false };
+const FORM_VAZIO: DadosFormulario = { nome: '', valor: '', quantidade: '1', observacao: '', lendo: false };
 
 export default function App() {
   const [itens, setItens] = useState<Item[]>([]);
@@ -39,7 +39,7 @@ export default function App() {
     );
   }, [itens, carregado]);
 
-  const total = totais(itens);
+  const unidades = totalUnidades(itens);
 
   // ---------- Foto e leitura ----------
   async function lerFoto(foto: Foto) {
@@ -110,6 +110,7 @@ export default function App() {
       nome: item.nome,
       valor: centavosParaTexto(item.valorCentavos),
       quantidade: String(item.quantidade),
+      observacao: item.observacao ?? '',
       lendo: false,
     });
   }
@@ -125,6 +126,7 @@ export default function App() {
     const nome = form.nome.trim().replace(/\s+/g, ' ');
     const valorCentavos = textoParaCentavos(form.valor);
     const quantidade = parseInt(form.quantidade, 10);
+    const observacao = form.observacao.trim();
     if (!nome) return Alert.alert('Falta o nome', 'Digite o nome do produto.');
     if (valorCentavos === null) return Alert.alert('Valor inválido', 'Digite o valor, por exemplo 8,00.');
     if (!Number.isInteger(quantidade) || quantidade < 1)
@@ -132,12 +134,12 @@ export default function App() {
 
     if (form.id) {
       const id = form.id;
-      setItens((lista) => lista.map((i) => (i.id === id ? { ...i, nome, valorCentavos, quantidade } : i)));
+      setItens((lista) => lista.map((i) => (i.id === id ? { ...i, nome, valorCentavos, quantidade, observacao } : i)));
       fecharForm();
       return;
     }
 
-    const novo: Item = { id: novoId(), nome, valorCentavos, quantidade };
+    const novo: Item = { id: novoId(), nome, valorCentavos, quantidade, observacao };
     const igual = acharIgual(itens, nome, valorCentavos);
     if (!igual) {
       setItens((lista) => [...lista, novo]);
@@ -159,7 +161,15 @@ export default function App() {
           text: 'Sim, somar',
           onPress: () => {
             setItens((lista) =>
-              lista.map((i) => (i.id === igual.id ? { ...i, quantidade: i.quantidade + quantidade } : i))
+              lista.map((i) =>
+                i.id === igual.id
+                  ? {
+                      ...i,
+                      quantidade: i.quantidade + quantidade,
+                      observacao: juntarObservacoes(i.observacao, observacao),
+                    }
+                  : i
+              )
             );
             concluir(proxima);
           },
@@ -211,8 +221,10 @@ export default function App() {
 
         <View style={styles.cabecalho}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.rotuloTotal}>Total ({total.quantidade} un.)</Text>
-            <Text style={styles.total}>{formatarReais(total.centavos)}</Text>
+            <Text style={styles.total}>
+              {itens.length} {itens.length === 1 ? 'produto' : 'produtos'}
+            </Text>
+            <Text style={styles.rotuloTotal}>{unidades} un.</Text>
           </View>
           <Pressable
             style={[styles.botaoNovaLista, vazia && estilos.desativado]}
@@ -236,12 +248,10 @@ export default function App() {
           renderItem={({ item }) => (
             <Pressable style={styles.item} onPress={() => abrirEdicao(item)}>
               <Text style={styles.nomeItem}>{item.nome}</Text>
-              <View style={styles.linhaValores}>
-                <Text style={styles.detalheItem}>
-                  {item.quantidade} × {formatarReais(item.valorCentavos)}
-                </Text>
-                <Text style={styles.subtotal}>{formatarReais(subtotal(item))}</Text>
-              </View>
+              <Text style={styles.detalheItem}>
+                {item.quantidade} × {formatarReais(item.valorCentavos)}
+              </Text>
+              {!!item.observacao && <Text style={styles.obsItem}>Obs.: {item.observacao}</Text>}
             </Pressable>
           )}
         />
@@ -295,7 +305,7 @@ const styles = StyleSheet.create({
     borderBottomColor: cores.texto,
   },
   rotuloTotal: { fontSize: 18, color: cores.texto },
-  total: { fontSize: 34, fontWeight: 'bold', color: cores.texto },
+  total: { fontSize: 30, fontWeight: 'bold', color: cores.texto },
   botaoNovaLista: {
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -308,9 +318,8 @@ const styles = StyleSheet.create({
   vazia: { fontSize: 20, color: cores.cinza, textAlign: 'center', padding: 32, lineHeight: 30 },
   item: { paddingHorizontal: 16, paddingVertical: 14 },
   nomeItem: { fontSize: 21, fontWeight: 'bold', color: cores.texto },
-  linhaValores: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
-  detalheItem: { fontSize: 19, color: cores.texto },
-  subtotal: { fontSize: 20, fontWeight: 'bold', color: cores.texto },
+  detalheItem: { fontSize: 19, color: cores.texto, marginTop: 4 },
+  obsItem: { fontSize: 17, color: cores.cinza, marginTop: 4, fontStyle: 'italic' },
   separador: { height: 1, backgroundColor: cores.linha },
   rodape: {
     paddingHorizontal: 16,

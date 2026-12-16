@@ -5,18 +5,20 @@ export type Item = {
   nome: string;
   valorCentavos: number;
   quantidade: number;
+  /** Observação opcional escrita pela pessoa. */
+  observacao?: string;
 };
 
-export const subtotal = (item: Item) => item.valorCentavos * item.quantidade;
+/** Soma das quantidades da lista. */
+export const totalUnidades = (itens: Item[]) => itens.reduce((s, i) => s + i.quantidade, 0);
 
-export function totais(itens: Item[]) {
-  let quantidade = 0;
-  let centavos = 0;
-  for (const i of itens) {
-    quantidade += i.quantidade;
-    centavos += subtotal(i);
-  }
-  return { quantidade, centavos };
+/** Junta duas observações sem repetir (usado ao somar itens iguais). */
+export function juntarObservacoes(a = '', b = '') {
+  const x = a.trim();
+  const y = b.trim();
+  if (!x || x === y) return y;
+  if (!y) return x;
+  return `${x}; ${y}`;
 }
 
 const normalizarNome = (nome: string) => nome.trim().replace(/\s+/g, ' ').toUpperCase();
@@ -43,6 +45,7 @@ export function validarItens(dados: unknown): Item[] {
       typeof i.nome === 'string' &&
       Number.isInteger(i.valorCentavos) &&
       Number.isInteger(i.quantidade) &&
-      i.quantidade > 0
+      i.quantidade > 0 &&
+      (i.observacao === undefined || typeof i.observacao === 'string')
   );
 }

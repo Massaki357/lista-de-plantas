@@ -30,10 +30,11 @@ Se algo falhar, a mensagem mostra o motivo e o botão **Baixar pelo navegador** 
 
 - **Fotografar etiqueta**: tire a foto e confirme (sem recorte). O formulário abre preenchido; confira nome, valor e quantidade e toque em **Adicionar**.
 - **Adicionar e tirar outra foto**: adiciona o item e já abre a câmera para a próxima etiqueta.
-- **Marcar o nome na foto**: se a foto pegar outros textos além da etiqueta, o app mostra a foto com cada linha de texto destacada. Passe o dedo sobre as linhas do nome (elas ficam verdes; passar de novo desmarca) e toque em **Usar este nome**. O nome sai sempre de cima para baixo, na ordem da etiqueta. O valor é o que vem depois do R$ e aparece embaixo da foto; se não aparecer, passe o dedo no preço também. Esse botão também fica no formulário para corrigir o nome quando quiser.
+- **Marcar o nome na foto**: se a foto pegar outros textos além da etiqueta, o app mostra a foto com cada linha de texto destacada. Passe o dedo sobre as linhas do nome (elas ficam verdes; passar de novo desmarca) e toque em **Usar este nome**. Ao marcar uma linha, as linhas grudadas nela (nome quebrado em duas linhas) são marcadas juntas; toque numa delas para desmarcar só ela. O nome sai sempre de cima para baixo, na ordem da etiqueta. O valor é o que vem depois do R$ e aparece embaixo da foto; se não aparecer, passe o dedo no preço também. Esse botão também fica no formulário para corrigir o nome quando quiser.
 - **Digitar item**: abre o formulário vazio.
 - Toque num item para editar ou **Excluir**.
-- **Compartilhar Excel**: gera `lista-AAAA-MM-DD.xlsx` e abre o menu para WhatsApp, Discord etc.
+- **Observação**: campo opcional no formulário para anotar o que quiser sobre o item.
+- **Compartilhar Excel**: gera `lista-AAAA-MM-DD.xlsx` com as colunas Produto, Quantidade, Valor unitário (R$) e Observação, e abre o menu para WhatsApp, Discord etc.
 - **Nova lista**: apaga todos os itens (pede confirmação).
 
 ## Para quem desenvolve
@@ -74,7 +75,7 @@ Desenvolvimento com recarga ao vivo: instale um *development build* (`npx expo r
 
 | Arquivo | O que faz |
 | --- | --- |
-| `App.tsx` | Tela principal: lista, total, botões |
+| `App.tsx` | Tela principal: lista, contagem de itens, botões |
 | `src/Formulario.tsx` | Modal de adicionar/editar |
 | `src/parseEtiqueta.ts` | Interpreta o texto lido da etiqueta (função pura, com testes) |
 | `src/ocr.ts` | Reduz a foto para 1280 px e faz a leitura no aparelho |

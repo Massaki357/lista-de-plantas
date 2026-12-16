@@ -76,7 +76,18 @@ export function analisarLeitura(linhas: Linha[]): Analise {
   const valorCentavos = lido.valorCentavos ?? valorPelaPosicao(ordenadas);
   const iCodigo = ordenadas.findIndex((l) => temCodigo(l.texto));
   // Com o código achado, o nome são só as linhas coladas acima dele na foto
-  const nome = iCodigo >= 0 ? nomeDasLinhas(blocoDoNome(ordenadas, iCodigo).map((l) => l.texto)) : lido.nome;
+  let linhasNome =
+    iCodigo >= 0
+      ? blocoDoNome(ordenadas, iCodigo)
+      : ordenadas.filter((l) => {
+          const parte = nomeDasLinhas([l.texto]);
+          return parte !== '' && lido.nome.includes(parte);
+        });
+  // Nome em duas linhas grudadas: entra a outra linha também
+  linhasNome = expandirGrudadas(ordenadas, linhasNome);
+  const nome = linhasNome.length
+    ? nomeDasLinhas(ordenarLinhas(linhasNome).map((l) => l.texto))
+    : lido.nome;
 
   const comPalavra = ordenadas.filter(
     (l) => temPalavra(limparLinhaNome(l.texto)) && !RE_LOGO.test(l.texto.trim())
@@ -113,6 +124,39 @@ function blocoDoNome(ordenadas: Linha[], iCodigo: number): Linha[] {
     topo = l;
   }
   return bloco;
+}
+
+/** Linha que pode fazer parte do nome: tem palavra ou o código do pote (não é preço nem logo). */
+const podeSerNome = (l: Linha) =>
+  !RE_LOGO.test(l.texto.trim()) && (temPalavra(limparLinhaNome(l.texto)) || temCodigo(l.texto));
+
+/**
+ * true quando as duas linhas estão grudadas uma em cima da outra: tamanho de letra
+ * parecido, quase sem vão entre elas e alinhadas na horizontal. É assim que fica
+ * um nome quebrado em duas linhas na etiqueta.
+ */
+export function grudadas(a: Linha, b: Linha): boolean {
+  if (a === b || !podeSerNome(a) || !podeSerNome(b)) return false;
+  const [cima, baixo] = centroY(a) <= centroY(b) ? [a, b] : [b, a];
+  const menor = Math.min(a.altura, b.altura);
+  const maior = Math.max(a.altura, b.altura);
+  if (maior > menor * 1.8) return false;
+  const vao = baixo.y - (cima.y + cima.altura);
+  if (vao > menor * 0.6 || vao < -menor * 0.6) return false;
+  const sobreposicaoX =
+    Math.min(a.x + a.largura, b.x + b.largura) - Math.max(a.x, b.x);
+  return sobreposicaoX >= Math.min(a.largura, b.largura) * 0.3;
+}
+
+/** Junta às linhas escolhidas todas as linhas grudadas nelas (em cadeia). */
+export function expandirGrudadas(todas: Linha[], escolhidas: Linha[]): Linha[] {
+  const grupo = [...escolhidas];
+  for (let i = 0; i < grupo.length; i++) {
+    for (const l of todas) {
+      if (!grupo.includes(l) && grudadas(grupo[i], l)) grupo.push(l);
+    }
+  }
+  return grupo;
 }
 
 /** Nome a partir das linhas marcadas pela pessoa, na ordem de leitura. */

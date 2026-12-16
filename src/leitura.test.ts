@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   analisarLeitura,
+  expandirGrudadas,
+  grudadas,
   nomeDaSelecao,
   ordenarLinhas,
   valorDaSelecao,
@@ -168,4 +170,37 @@ test('sem R$ legível: usa o maior número com centavos', () => {
 test('valor das linhas marcadas pela pessoa', () => {
   assert.equal(valorDaSelecao([L('JARDINEIRA', 140, 200), L('R$ 19,90', 100, 300)]), 1990);
   assert.equal(valorDaSelecao([L('JARDINEIRA', 140, 200)]), null);
+});
+
+test('nome em duas linhas grudadas sem código: pega as duas, não só uma', () => {
+  const r = analisarLeitura([
+    L('JARDINEIRA', 140, 200, 300, 40),
+    L('REDONDA 1', 150, 245, 260, 40),
+    L('R$ 19,90', 100, 320, 500, 120),
+  ]);
+  assert.equal(r.nome, 'JARDINEIRA REDONDA 1');
+  assert.equal(r.valorCentavos, 1990);
+});
+
+test('linhas grudadas: só quando estão quase uma em cima da outra', () => {
+  const jardineira = L('JARDINEIRA', 140, 200, 300, 40);
+  assert.equal(grudadas(jardineira, L('REDONDA 1', 150, 245, 260, 40)), true);
+  // caixas que se cruzam um pouco (foto torta) também valem
+  assert.equal(grudadas(jardineira, L('REDONDA 1', 120, 230, 260, 40)), true);
+  // vão grande entre as linhas
+  assert.equal(grudadas(jardineira, L('REDONDA 1', 150, 300, 260, 40)), false);
+  // uma ao lado da outra, não em cima
+  assert.equal(grudadas(jardineira, L('VASO', 700, 245, 100, 40)), false);
+  // preço logo abaixo não entra no nome
+  assert.equal(grudadas(jardineira, L('R$ 19,90', 140, 245, 300, 40)), false);
+  // letra muito maior ou menor é outro texto
+  assert.equal(grudadas(jardineira, L('VASO PLASTICO', 140, 245, 200, 15)), false);
+});
+
+test('marcar uma linha traz junto as grudadas nela, em cadeia', () => {
+  const a = L('BEGONIA', 140, 50);
+  const b = L('REX', 140, 95);
+  const c = L('VERDE', 140, 140);
+  const longe = L('PROMOCAO', 140, 400);
+  assert.deepEqual(expandirGrudadas([a, b, c, longe], [c]), [c, b, a]);
 });

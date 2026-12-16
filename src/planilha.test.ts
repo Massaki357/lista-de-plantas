@@ -7,26 +7,25 @@ import type { Item } from './lista.ts';
 
 const itens: Item[] = [
   { id: 'a', nome: 'SUNPATIENS P13-02312', valorCentavos: 800, quantidade: 3 },
-  { id: 'b', nome: 'OLIVEIRA P40-00001', valorCentavos: 125000, quantidade: 1 },
+  { id: 'b', nome: 'OLIVEIRA P40-00001', valorCentavos: 125000, quantidade: 1, observacao: ' Folhas amarelas ' },
 ];
 
 test('nome do arquivo com data local', () => {
   assert.equal(nomeArquivo(new Date(2026, 0, 5, 23, 59)), 'lista-2026-01-05.xlsx');
 });
 
-test('planilha gerada tem cabeçalho, itens, total, números e formatos', () => {
+test('planilha gerada tem cabeçalho, itens, observação, números e formatos (sem total)', () => {
   const wb = XLSX.read(gerarXlsx(itens), { type: 'array', cellStyles: true, cellNF: true });
   const ws = wb.Sheets[wb.SheetNames[0]];
   const linhas = XLSX.utils.sheet_to_json<(string | number)[]>(ws, { header: 1 });
 
   assert.deepEqual(linhas, [
-    ['Produto', 'Quantidade', 'Valor unitário (R$)', 'Subtotal (R$)'],
-    ['SUNPATIENS P13-02312', 3, 8, 24],
-    ['OLIVEIRA P40-00001', 1, 1250, 1250],
-    ['TOTAL', 4, '', 1274],
+    ['Produto', 'Quantidade', 'Valor unitário (R$)', 'Observação'],
+    ['SUNPATIENS P13-02312', 3, 8],
+    ['OLIVEIRA P40-00001', 1, 1250, 'Folhas amarelas'],
   ]);
   assert.equal(ws['C2'].t, 'n');
   assert.equal(ws['C2'].z, '#,##0.00');
-  assert.equal(ws['D4'].z, '#,##0.00');
+  assert.equal(ws['C3'].z, '#,##0.00');
   assert.ok(ws['!cols']?.[0]?.wch && ws['!cols'][0].wch >= 20);
 });

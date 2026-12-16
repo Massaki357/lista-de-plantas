@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { centavosParaTexto, formatarReais, textoParaCentavos } from './dinheiro.ts';
-import { acharIgual, totais, validarItens, type Item } from './lista.ts';
+import { acharIgual, juntarObservacoes, totalUnidades, validarItens, type Item } from './lista.ts';
 
 test('formatação de centavos', () => {
   assert.equal(centavosParaTexto(800), '8,00');
@@ -32,9 +32,16 @@ const itens: Item[] = [
   { id: 'b', nome: 'ORQUIDEA', valorCentavos: 4500, quantidade: 1 },
 ];
 
-test('totais da lista', () => {
-  assert.deepEqual(totais(itens), { quantidade: 3, centavos: 6100 });
-  assert.deepEqual(totais([]), { quantidade: 0, centavos: 0 });
+test('total de unidades da lista', () => {
+  assert.equal(totalUnidades(itens), 3);
+  assert.equal(totalUnidades([]), 0);
+});
+
+test('observações juntadas ao somar itens iguais', () => {
+  assert.equal(juntarObservacoes('', 'vaso quebrado'), 'vaso quebrado');
+  assert.equal(juntarObservacoes('vaso quebrado', ''), 'vaso quebrado');
+  assert.equal(juntarObservacoes('vaso quebrado', 'vaso quebrado'), 'vaso quebrado');
+  assert.equal(juntarObservacoes('vaso quebrado', 'sem etiqueta'), 'vaso quebrado; sem etiqueta');
 });
 
 test('item igual: mesmo nome (sem diferenciar maiúsculas/espaços) e mesmo valor', () => {
@@ -47,4 +54,6 @@ test('validação do que foi salvo', () => {
   assert.deepEqual(validarItens(itens), itens);
   assert.deepEqual(validarItens(null), []);
   assert.deepEqual(validarItens([{ id: 'x' }, itens[0]]), [itens[0]]);
+  const comObs = { ...itens[0], observacao: 'regar' };
+  assert.deepEqual(validarItens([comObs, { ...itens[0], observacao: 5 }]), [comObs]);
 });

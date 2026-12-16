@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { cores, estilos, margens } from './estilo.ts';
 import { formatarReais, textoParaCentavos } from './dinheiro.ts';
-import { nomeDaSelecao, valorDaSelecao } from './leitura.ts';
+import { expandirGrudadas, nomeDaSelecao, valorDaSelecao } from './leitura.ts';
 import type { Leitura } from './ocr.ts';
 
 type Props = {
@@ -26,6 +26,7 @@ type Props = {
 /**
  * Mostra a foto com as linhas de texto encontradas. A pessoa passa o dedo
  * sobre as linhas do nome (ou toca nelas); passar de novo sobre uma marcada desmarca.
+ * Ao marcar uma linha, as linhas grudadas nela (em cima ou embaixo) são marcadas juntas.
  */
 export function SelecionarNome({ leitura, valor, onUsar, onVoltar }: Props) {
   const tela = useWindowDimensions();
@@ -70,8 +71,14 @@ export function SelecionarNome({ leitura, valor, onUsar, onVoltar }: Props) {
     const marcada = atual.has(i);
     if ((modo.current === 'marcar') === marcada) return; // já está como queremos
     const nova = new Set(atual);
-    if (marcada) nova.delete(i);
-    else nova.add(i);
+    if (marcada) {
+      nova.delete(i);
+    } else {
+      // Marca junto as linhas grudadas (nome quebrado em duas linhas na etiqueta)
+      for (const l of expandirGrudadas(leitura.linhas, [leitura.linhas[i]])) {
+        nova.add(leitura.linhas.indexOf(l));
+      }
+    }
     marcadasRef.current = nova;
     setMarcadas(nova);
   }

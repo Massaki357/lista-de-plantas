@@ -19,6 +19,8 @@ export type DadosFormulario = {
   nome: string;
   valor: string;
   quantidade: string;
+  /** Observação opcional */
+  observacao: string;
   lendo: boolean;
   /** Avisos curtos quando a leitura não reconheceu um campo */
   avisoNome?: string;
@@ -158,6 +160,17 @@ export function Formulario({ dados, onMudar, onConfirmar, onCancelar, onExcluir 
           </Pressable>
         </View>
 
+        <Text style={styles.rotulo}>Observação (opcional)</Text>
+        <TextInput
+          style={[styles.campo, styles.campoObs]}
+          value={dados.observacao}
+          onChangeText={(observacao) => onMudar({ observacao })}
+          multiline
+          maxLength={300}
+          placeholder="Ex.: vaso quebrado"
+          placeholderTextColor={cores.cinza}
+        />
+
         <Pressable
           style={[estilos.botao, estilos.botaoPrincipal, dados.lendo && estilos.desativado]}
           onPress={() => onConfirmar(false)}
@@ -206,7 +219,8 @@ const styles = StyleSheet.create({
   },
   aviso: { fontSize: 18, color: cores.vermelho, marginTop: 6 },
   botaoMarcar: { marginTop: 10, marginBottom: 0 },
-  linhaQtd: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 28 },
+  linhaQtd: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  campoObs: { minHeight: 90, textAlignVertical: 'top', marginBottom: 28 },
   botaoQtd: {
     width: 72,
     height: 64,

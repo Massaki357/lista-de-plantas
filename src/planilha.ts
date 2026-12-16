@@ -1,6 +1,6 @@
 // Monta a planilha Excel da lista (função pura, sem acesso ao aparelho).
 import * as XLSX from 'xlsx';
-import { subtotal, totais, type Item } from './lista.ts';
+import type { Item } from './lista.ts';
 
 const FORMATO_REAIS = '#,##0.00';
 
@@ -11,24 +11,26 @@ export function nomeArquivo(data = new Date()) {
 }
 
 export function montarPlanilha(itens: Item[]): XLSX.WorkBook {
-  const total = totais(itens);
-  const linhas: (string | number)[][] = [
-    ['Produto', 'Quantidade', 'Valor unitário (R$)', 'Subtotal (R$)'],
-    ...itens.map((i) => [i.nome, i.quantidade, i.valorCentavos / 100, subtotal(i) / 100]),
-    ['TOTAL', total.quantidade, '', total.centavos / 100],
+  const linhas: (string | number | null)[][] = [
+    ['Produto', 'Quantidade', 'Valor unitário (R$)', 'Observação'],
+    ...itens.map((i) => [i.nome, i.quantidade, i.valorCentavos / 100, i.observacao?.trim() || null]),
   ];
   const ws = XLSX.utils.aoa_to_sheet(linhas);
 
-  // Colunas C e D: número com 2 casas
+  // Coluna C: número com 2 casas
   for (let r = 1; r < linhas.length; r++) {
-    for (const c of [2, 3]) {
-      const cel = ws[XLSX.utils.encode_cell({ r, c })];
-      if (cel && cel.t === 'n') cel.z = FORMATO_REAIS;
-    }
+    const cel = ws[XLSX.utils.encode_cell({ r, c: 2 })];
+    if (cel && cel.t === 'n') cel.z = FORMATO_REAIS;
   }
 
   const maiorNome = Math.max(10, ...itens.map((i) => i.nome.length));
-  ws['!cols'] = [{ wch: Math.min(maiorNome + 2, 60) }, { wch: 12 }, { wch: 20 }, { wch: 16 }];
+  const maiorObs = Math.max(12, ...itens.map((i) => i.observacao?.trim().length ?? 0));
+  ws['!cols'] = [
+    { wch: Math.min(maiorNome + 2, 60) },
+    { wch: 12 },
+    { wch: 20 },
+    { wch: Math.min(maiorObs + 2, 60) },
+  ];
 
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Lista');
