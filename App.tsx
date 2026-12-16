@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { carregarLista, salvarLista } from './src/armazenamento.ts';
+import { carregarHistorico, carregarLista, salvarHistorico, salvarLista } from './src/armazenamento.ts';
 import { AvisoAtualizacao } from './src/AvisoAtualizacao.tsx';
 import { fotografar, fotoPendente, type Foto } from './src/camera.ts';
 import { compartilharExcel } from './src/compartilhar.ts';
 import { centavosParaTexto, formatarReais, textoParaCentavos } from './src/dinheiro.ts';
 import { cores, estilos, margens } from './src/estilo.ts';
 import { Formulario, type DadosFormulario } from './src/Formulario.tsx';
+import { Historico } from './src/Historico.tsx';
+import { registrar, type Registro } from './src/historico.ts';
 import { acharIgual, juntarObservacoes, novoId, totalUnidades, type Item } from './src/lista.ts';
 import { analisarLeitura } from './src/leitura.ts';
 import { lerEtiqueta, type Leitura } from './src/ocr.ts';
@@ -19,11 +21,14 @@ export default function App() {
   const [carregado, setCarregado] = useState(false);
   const [form, setForm] = useState<DadosFormulario | null>(null);
   const [exportando, setExportando] = useState(false);
+  const [historico, setHistorico] = useState<Registro[]>([]);
+  const [vendoHistorico, setVendoHistorico] = useState(false);
   // Identifica a leitura em andamento, para ignorar o resultado se o formulário foi fechado.
   const leituraAtual = useRef(0);
 
   // ---------- Carregar e salvar ----------
   useEffect(() => {
+    carregarHistorico().then(setHistorico);
     carregarLista().then((lista) => {
       setItens(lista);
       setCarregado(true);
@@ -195,21 +200,46 @@ export default function App() {
   }
 
   // ---------- Lista ----------
-  function novaLista() {
-    Alert.alert('Começar nova lista?', 'Todos os itens da lista atual serão apagados.', [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Apagar tudo', style: 'destructive', onPress: () => setItens([]) },
-    ]);
+  function limparLista() {
+    const n = itens.length;
+    Alert.alert(
+      'Limpar a lista?',
+      `${n} ${n === 1 ? 'produto vai' : 'produtos vão'} sair da lista. Isso não pode ser desfeito.\n\nListas já compartilhadas continuam no Histórico.`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Sim, limpar', style: 'destructive', onPress: () => setItens([]) },
+      ]
+    );
+  }
+
+  /** Guarda a lista no histórico local (lê do celular antes, para nunca perder registros). */
+  async function guardarNoHistorico() {
+    try {
+      const novo = registrar(await carregarHistorico(), itens);
+      await salvarHistorico(novo);
+      setHistorico(novo);
+    } catch {
+      Alert.alert('Erro no histórico', 'Não foi possível guardar esta lista no histórico.');
+    }
   }
 
   async function aoCompartilhar() {
     setExportando(true);
     try {
+      await guardarNoHistorico();
       await compartilharExcel(itens);
     } catch (e) {
       Alert.alert('Erro ao gerar o Excel', e instanceof Error ? e.message : String(e));
     } finally {
       setExportando(false);
+    }
+  }
+
+  async function compartilharDoHistorico(r: Registro) {
+    try {
+      await compartilharExcel(r.itens, new Date(r.data));
+    } catch (e) {
+      Alert.alert('Erro ao gerar o Excel', e instanceof Error ? e.message : String(e));
     }
   }
 
@@ -226,13 +256,18 @@ export default function App() {
             </Text>
             <Text style={styles.rotuloTotal}>{unidades} un.</Text>
           </View>
-          <Pressable
-            style={[styles.botaoNovaLista, vazia && estilos.desativado]}
-            onPress={novaLista}
-            disabled={vazia}
-          >
-            <Text style={styles.textoNovaLista}>Nova lista</Text>
-          </Pressable>
+          <View style={styles.botoesTopo}>
+            <Pressable style={[styles.botaoTopo, styles.botaoHistorico]} onPress={() => setVendoHistorico(true)}>
+              <Text style={[styles.textoTopo, { color: cores.verde }]}>Histórico</Text>
+            </Pressable>
+            <Pressable
+              style={[styles.botaoTopo, styles.botaoLimpar, vazia && estilos.desativado]}
+              onPress={limparLista}
+              disabled={vazia}
+            >
+              <Text style={[styles.textoTopo, { color: cores.vermelho }]}>Limpar lista</Text>
+            </Pressable>
+          </View>
         </View>
 
         <FlatList
@@ -287,6 +322,13 @@ export default function App() {
           onExcluir={excluirItem}
         />
 
+        <Historico
+          visivel={vendoHistorico}
+          historico={historico}
+          onCompartilhar={compartilharDoHistorico}
+          onFechar={() => setVendoHistorico(false)}
+        />
+
         <AvisoAtualizacao />
     </View>
   );
@@ -306,14 +348,20 @@ const styles = StyleSheet.create({
   },
   rotuloTotal: { fontSize: 18, color: cores.texto },
   total: { fontSize: 30, fontWeight: 'bold', color: cores.texto },
-  botaoNovaLista: {
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+  botoesTopo: { gap: 8 },
+  botaoTopo: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    minWidth: 150,
+    minHeight: 48,
     borderRadius: 10,
-    borderWidth: 1,
-    borderColor: cores.cinza,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  textoNovaLista: { fontSize: 16, color: cores.cinza },
+  botaoHistorico: { borderColor: cores.verde },
+  botaoLimpar: { borderColor: cores.vermelho },
+  textoTopo: { fontSize: 18, fontWeight: 'bold' },
   lista: { flex: 1 },
   vazia: { fontSize: 20, color: cores.cinza, textAlign: 'center', padding: 32, lineHeight: 30 },
   item: { paddingHorizontal: 16, paddingVertical: 14 },

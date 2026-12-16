@@ -34,8 +34,9 @@ Se algo falhar, a mensagem mostra o motivo e o botão **Baixar pelo navegador** 
 - **Digitar item**: abre o formulário vazio.
 - Toque num item para editar ou **Excluir**.
 - **Observação**: campo opcional no formulário para anotar o que quiser sobre o item.
-- **Compartilhar Excel**: gera `lista-AAAA-MM-DD.xlsx` com as colunas Produto, Quantidade, Valor unitário (R$) e Observação, e abre o menu para WhatsApp, Discord etc.
-- **Nova lista**: apaga todos os itens (pede confirmação).
+- **Compartilhar Excel**: gera `lista-AAAA-MM-DD.xlsx` com as colunas Produto, Quantidade, Valor unitário (R$) e Observação, e abre o menu para WhatsApp, Discord etc. Cada toque guarda a lista no **Histórico**.
+- **Histórico**: mostra as listas já compartilhadas (data, hora e itens), só neste celular. Dá para compartilhar o Excel de uma delas de novo. Guarda as 200 mais recentes.
+- **Limpar lista**: apaga todos os itens da lista atual (pede confirmação). O histórico continua.
 
 ## Para quem desenvolve
 
@@ -85,7 +86,8 @@ Desenvolvimento com recarga ao vivo: instale um *development build* (`npx expo r
 | `src/camera.ts` | Abre a câmera e recupera a foto se o Android fechar o app |
 | `src/dinheiro.ts` | Centavos ↔ texto |
 | `src/lista.ts` | Item, totais, item repetido |
-| `src/armazenamento.ts` | Salva a lista no celular |
+| `src/armazenamento.ts` | Salva a lista e o histórico no celular |
+| `src/historico.ts` / `src/Historico.tsx` | Regras e tela do histórico de listas compartilhadas (com testes) |
 | `src/planilha.ts` / `src/compartilhar.ts` | Gera o .xlsx e abre o compartilhamento |
 | `src/versao.ts` | Compara versões e lê a resposta do GitHub (com testes) |
 | `src/atualizacao.ts` / `src/AvisoAtualizacao.tsx` | Verifica, baixa e instala a versão nova |
